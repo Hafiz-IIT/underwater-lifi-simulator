@@ -1,7 +1,27 @@
+"""Exploratory Beer-Lambert underwater optical-link toy model.
+
+This is not a validated physical link budget: it omits geometric beam spread,
+scattering/absorption separation, pointing loss, receiver aperture, ambient
+optical noise, bandwidth, and hardware calibration. The OOK BER expression is
+an illustrative Gaussian-noise approximation using the module's SNR convention.
+"""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
 from math import erfc, exp, sqrt, isfinite
+
+
+def _finite_float(name: str, value: float) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name} must be finite")
+    try:
+        normalized = float(value)
+    except (OverflowError, TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be finite") from exc
+    if not isfinite(normalized):
+        raise ValueError(f"{name} must be finite")
+    return normalized
 
 
 ATTENUATION_PER_M = {
@@ -20,18 +40,18 @@ class LinkBudget:
 
 
 def received_power(tx_power_w: float, distance_m: float, attenuation_per_m: float) -> float:
-    for name, value in (("tx_power_w", tx_power_w), ("distance_m", distance_m),
-                        ("attenuation_per_m", attenuation_per_m)):
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value):
-            raise ValueError(f"{name} must be finite")
-    if tx_power_w < 0 or distance_m < 0 or attenuation_per_m < 0:
+    tx_power_w = _finite_float("tx_power_w", tx_power_w)
+    distance_m = _finite_float("distance_m", distance_m)
+    attenuation_per_m = _finite_float("attenuation_per_m", attenuation_per_m)
+    if min(tx_power_w, distance_m, attenuation_per_m) < 0:
         raise ValueError("physical inputs must be non-negative")
     return tx_power_w * exp(-attenuation_per_m * distance_m)
 
 
 def ook_ber_from_snr(snr_linear: float) -> float:
-    if isinstance(snr_linear, bool) or not isinstance(snr_linear, (int, float)) or not isfinite(snr_linear) or snr_linear < 0:
-        raise ValueError("snr must be finite and non-negative")
+    snr_linear = _finite_float("snr", snr_linear)
+    if snr_linear < 0:
+        raise ValueError("snr must be non-negative")
     return 0.5 * erfc(sqrt(snr_linear / 2.0))
 
 
@@ -44,18 +64,26 @@ def link_budget(
 ) -> LinkBudget:
     if water not in ATTENUATION_PER_M:
         raise ValueError("unknown water preset")
-    if isinstance(noise_power_w, bool) or not isinstance(noise_power_w, (int, float)) or not isfinite(noise_power_w) or noise_power_w <= 0:
-        raise ValueError("noise power must be finite and positive")
+    tx_power_w = _finite_float("tx_power_w", tx_power_w)
+    distance_m = _finite_float("distance_m", distance_m)
+    noise_power_w = _finite_float("noise_power_w", noise_power_w)
+    if tx_power_w < 0 or distance_m < 0 or noise_power_w <= 0:
+        raise ValueError("transmit power and distance must be non-negative; noise power must be positive")
 
     rx = received_power(tx_power_w, distance_m, ATTENUATION_PER_M[water])
     snr = rx / noise_power_w
+    if not isfinite(snr):
+        raise OverflowError("signal-to-noise ratio is outside finite numeric range")
     return LinkBudget(distance_m, rx, snr, ook_ber_from_snr(snr))
 
 
 def sweep(distances_m: list[float], **kwargs) -> list[LinkBudget]:
-    if not distances_m:
-        raise ValueError("distances_m must not be empty")
-    return [link_budget(distance_m=d, **kwargs) for d in distances_m]
+    if not isinstance(distances_m, list):
+        raise ValueError("distances_m must be a list of finite non-negative numbers")
+    normalized = [_finite_float("distance", distance) for distance in distances_m]
+    if any(distance < 0 for distance in normalized):
+        raise ValueError("distances_m must be non-negative")
+    return [link_budget(distance_m=d, **kwargs) for d in normalized]
 
 
 if __name__ == "__main__":
