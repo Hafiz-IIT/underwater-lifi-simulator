@@ -11,4 +11,4 @@ license={text="MIT"}
 authors=[{name="Syed Hafiz Ali"}]
 
 [tool.setuptools]
-py-modules=["underwater_lifi_simulator"]
+py-modules=["underwater_lifi_simulator", "range_analysis"]
