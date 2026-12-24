@@ -19,6 +19,19 @@ class RangeAnalysisTests(unittest.TestCase):
                 max_ber=0.6,
             )
 
+    def test_non_finite_and_invalid_search_parameters_are_rejected(self):
+        base = dict(tx_power_w=1, water="clear", noise_power_w=1, max_ber=0.1)
+        for kwargs in (
+            {"search_high_m": float("inf")},
+            {"search_high_m": float("nan")},
+            {"iterations": 0},
+            {"iterations": True},
+            {"iterations": 1.5},
+            {"max_ber": float("nan")},
+        ):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                max_distance_for_ber(**(base | kwargs))
+
 
 if __name__ == "__main__":
     unittest.main()
