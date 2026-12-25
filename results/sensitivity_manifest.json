@@ -1,0 +1,18 @@
+{
+  "experiment": "underwater_lifi_27_condition_range_sensitivity_v1",
+  "status": "completed",
+  "workflow_run": "https://github.com/Hafiz-IIT/underwater-lifi-simulator/actions/runs/51773100475",
+  "artifact_url": "https://github.com/Hafiz-IIT/underwater-lifi-simulator/actions/runs/51773100475/artifacts/17844130014",
+  "target_ber": 0.000001,
+  "conditions": 27,
+  "mean_range_m": {
+    "clear": 76.15762301374124,
+    "coastal": 30.463049205496496,
+    "turbid": 13.539132980220666
+  },
+  "limitations": [
+    "toy Beer-Lambert attenuation",
+    "illustrative attenuation presets",
+    "no measured channel or hardware calibration"
+  ]
+}
